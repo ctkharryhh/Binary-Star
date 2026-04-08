@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雙星系統徑向速度互動模擬 (Binary Star Radial Velocity)</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --star1-color: #38bdf8; /* Light Blue */
+            --star2-color: #f43f5e; /* Rose/Red */
+            --radial-color: #fbbf24; /* Yellow for radial velocity */
+            --grid-color: #334155;
+            --accent: #10b981;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            background: #020617;
+            padding: 15px 30px;
+            border-bottom: 1px solid var(--grid-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 1px;
+        }
+
+        #main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        #sim-panel {
+            flex: 1.2; 
+        }
+
+        #right-column {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 20px;
+        }
+
+        #graph-panel {
+            flex: 1.2;
+        }
+
+        #spectrum-panel {
+            flex: 0.8;
+        }
+
+        .view-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--grid-color);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .panel-title {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.8);
+            z-index: 5;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border-radius: 6px;
+            backdrop-filter: blur(4px);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #controls {
+            background: #020617;
+            padding: 20px 30px;
+            border-top: 1px solid var(--grid-color);
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            z-index: 10;
+        }
+
+        .play-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(255,255,255,0.03);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 100px;
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-secondary {
+            background: #334155;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-secondary:hover {
+            background: #475569;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .speed-control-wrapper {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 110px;
+            margin-left: 10px;
+        }
+
+        .speed-header {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .speed-header span {
+            color: #fff;
+        }
+
+        .slider-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+
+        .dashboard {
+            display: flex;
+            gap: 20px;
+            background: rgba(0,0,0,0.4);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .dash-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 110px;
+        }
+
+        .dash-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .dash-val {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .val-s1 { color: var(--star1-color); text-shadow: 0 0 8px rgba(56,189,248,0.5); }
+        .val-s2 { color: var(--star2-color); text-shadow: 0 0 8px rgba(244,63,94,0.5); }
+
+        .legend {
+            position: absolute;
+            bottom: 15px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #cbd5e1;
+            border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+        .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .legend-item:last-child { margin-bottom: 0; }
+        .legend-line { width: 20px; height: 4px; border-radius: 2px; }
+        .math-font { font-family: 'Times New Roman', Times, serif; font-style: italic; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1 id="main-title">🔭 Binary Star Radial Velocity Analysis</h1>
+            <div id="sub-title" style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Period = 40 hours | Observer on Earth</div>
+        </div>
+        <button class="btn btn-secondary" id="btn-lang" style="padding: 8px 16px; min-width: 80px; font-size: 14px;">中文</button>
+    </header>
+
+    <div id="main-container">
+        <div class="view-panel" id="sim-panel">
+            <div class="panel-title" id="title-fig1">Figure 1.1: Orbital View</div>
+            <canvas id="simCanvas"></canvas>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-line" style="background: #fff;"></div>
+                    <span id="leg-tan">Tangential Velocity (<span class="math-font">v</span>)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line" style="background: var(--radial-color);"></div>
+                    <span id="leg-rad">Radial Velocity (<span class="math-font">v<sub>r</sub></span>)</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="right-column">
+            <div class="view-panel" id="graph-panel">
+                <div class="panel-title" id="title-fig2">Figure 1.2: Radial Velocity Graph</div>
+                <canvas id="graphCanvas"></canvas>
+            </div>
+            
+            <div class="view-panel" id="spectrum-panel">
+                <div class="panel-title" id="title-fig3">Figure 1.3: Hα Spectral Line Shift (Doppler Effect)</div>
+                <canvas id="spectrumCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="play-group">
+            <button class="btn" id="btn-play">Pause ⏸</button>
+            <button class="btn btn-secondary" id="btn-band">Show Band</button>
+            <div class="speed-control-wrapper">
+                <div class="speed-header">
+                    <span id="lbl-speed">Anim Speed</span> <span id="speed-display">0.2x</span>
+                </div>
+                <input type="range" id="speed-slider" min="0.05" max="3" step="0.05" value="0.2">
+            </div>
+        </div>
+        
+        <div class="slider-container">
+            <div class="slider-header">
+                <span id="lbl-time">Time (hours)</span>
+                <span id="time-display">0.0 hr</span>
+            </div>
+            <input type="range" id="time-slider" min="0" max="50" step="0.1" value="0">
+        </div>
+
+        <div class="dashboard">
+            <div class="dash-item">
+                <span class="dash-label" id="lbl-v1">Star 1 Radial Vel.</span>
+                <span class="dash-val val-s1" id="v1-display">0.0 km/s</span>
+            </div>
+            <div class="dash-item">
+                <span class="dash-label" id="lbl-v2">Star 2 Radial Vel.</span>
+                <span class="dash-val val-s2" id="v2-display">0.0 km/s</span>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ==========================================
+    // 語言字典 (i18n)
+    // ==========================================
+    const i18n = {
+        en: {
+            title: "🔭 Binary Star Radial Velocity Analysis",
+            subtitle: "Period = 40 hours | Observer on Earth",
+            fig1: "Figure 1.1: Orbital View",
+            fig2: "Figure 1.2: Radial Velocity Graph",
+            fig3: "Figure 1.3: Hα Spectral Line Shift (Doppler Effect)",
+            tangential: "Tangential Velocity",
+            radial: "Radial Velocity",
+            observer: "🌍 Observer (Earth)",
+            los: "Line of Sight",
+            positive: "Positive (+)",
+            star1: "Star 1",
+            star2: "Star 2",
+            graphY: "Radial Velocity / km s⁻¹",
+            graphX: "Time / hours",
+            redshift: "Redshift",
+            blueshift: "Blueshift",
+            redshiftBracket: "(Redshift)",
+            blueshiftBracket: "(Blueshift)",
+            restWavelength: "Rest λ₀ = 656.28 nm",
+            play: "Play ▶",
+            pause: "Pause ⏸",
+            showBand: "Show Band",
+            hideBand: "Hide Band",
+            animSpeed: "Anim Speed",
+            timeLabel: "Time (hours)",
+            s1Vel: "Star 1 Radial Vel.",
+            s2Vel: "Star 2 Radial Vel.",
+            langBtn: "中文",
+            hrUnit: " hr"
+        },
+        zh: {
+            title: "🔭 雙星系統徑向速度分析",
+            subtitle: "週期 = 40 小時 | 觀測者位於地球",
+            fig1: "圖 1.1: 軌道視圖",
+            fig2: "圖 1.2: 徑向速度圖",
+            fig3: "圖 1.3: Hα 光譜線位移 (都卜勒效應)",
+            tangential: "切向速度",
+            radial: "徑向速度",
+            observer: "🌍 觀測者 (地球)",
+            los: "視線方向",
+            positive: "正向 (+)",
+            star1: "恆星 1",
+            star2: "恆星 2",
+            graphY: "徑向速度 / km s⁻¹",
+            graphX: "時間 / 小時",
+            redshift: "紅移",
+            blueshift: "藍移",
+            redshiftBracket: "(紅移)",
+            blueshiftBracket: "(藍移)",
+            restWavelength: "靜止波長 λ₀ = 656.28 nm",
+            play: "播放 ▶",
+            pause: "暫停 ⏸",
+            showBand: "顯示範圍",
+            hideBand: "隱藏範圍",
+            animSpeed: "動畫速度",
+            timeLabel: "時間 (小時)",
+            s1Vel: "恆星 1 徑向速度",
+            s2Vel: "恆星 2 徑向速度",
+            langBtn: "English",
+            hrUnit: " 小時"
+        }
+    };
+
+    let currentLang = 'en';
+    const t = (key) => i18n[currentLang][key];
+
+    // ==========================================
+    // 系統變數
+    // ==========================================
+    const PERIOD = 40; 
+    const V1_MAX = 190; 
+    const V2_MAX = 120; 
+    const T_OFFSET = 5; 
+    const C_KM_S = 299792.458; 
+    const H_ALPHA_REST = 656.28; 
+
+    let time = 0;
+    let isPlaying = true;
+    let showBand = false; 
+    let playbackSpeed = 0.2; 
+    let animationId;
+    let bgStars = [];
+
+    const simCanvas = document.getElementById('simCanvas');
+    const simCtx = simCanvas.getContext('2d');
+    const graphCanvas = document.getElementById('graphCanvas');
+    const graphCtx = graphCanvas.getContext('2d');
+    const spectrumCanvas = document.getElementById('spectrumCanvas');
+    const spectrumCtx = spectrumCanvas.getContext('2d');
+    
+    const timeSlider = document.getElementById('time-slider');
+    const timeDisplay = document.getElementById('time-display');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedDisplay = document.getElementById('speed-display');
+    const v1Display = document.getElementById('v1-display');
+    const v2Display = document.getElementById('v2-display');
+    const btnPlay = document.getElementById('btn-play');
+    const btnBand = document.getElementById('btn-band');
+    const btnLang = document.getElementById('btn-lang');
+
+    // ==========================================
+    // 更新 DOM 文字 (i18n)
+    // ==========================================
+    function updateDOM() {
+        document.getElementById('main-title').innerText = t('title');
+        document.getElementById('sub-title').innerText = t('subtitle');
+        document.getElementById('title-fig1').innerText = t('fig1');
+        document.getElementById('title-fig2').innerText = t('fig2');
+        document.getElementById('title-fig3').innerText = t('fig3');
+        document.getElementById('leg-tan').innerHTML = `${t('tangential')} (<span class="math-font">v</span>)`;
+        document.getElementById('leg-rad').innerHTML = `${t('radial')} (<span class="math-font">v<sub>r</sub></span>)`;
+        
+        btnPlay.innerText = isPlaying ? t('pause') : t('play');
+        btnBand.innerText = showBand ? t('hideBand') : t('showBand');
+        document.getElementById('lbl-speed').innerText = t('animSpeed');
+        document.getElementById('lbl-time').innerText = t('timeLabel');
+        document.getElementById('lbl-v1').innerText = t('s1Vel');
+        document.getElementById('lbl-v2').innerText = t('s2Vel');
+        btnLang.innerText = t('langBtn');
+    }
+
+    function initBgStars(width, height) {
+        bgStars = [];
+        for(let i=0; i<150; i++) {
+            bgStars.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 1.2,
+                alpha: Math.random() * 0.8 + 0.2
+            });
+        }
+    }
+
+    function resizeCanvas() {
+        const setSize = (canvas) => {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * 2;
+            canvas.height = rect.height * 2;
+            canvas.getContext('2d').scale(2, 2);
+            return { w: rect.width, h: rect.height };
+        };
+        const simSize = setSize(simCanvas);
+        setSize(graphCanvas);
+        setSize(spectrumCanvas);
+        initBgStars(simSize.w, simSize.h);
+        draw();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function getVelocities(t) {
+        const omega = (2 * Math.PI) / PERIOD;
+        const v1 = V1_MAX * Math.cos(omega * (t - T_OFFSET));
+        const v2 = -V2_MAX * Math.cos(omega * (t - T_OFFSET));
+        return { v1, v2 };
+    }
+
+    function getPositions(t, scale1, scale2) {
+        const omega = (2 * Math.PI) / PERIOD;
+        const theta = omega * (t - T_OFFSET) - Math.PI / 2;
+        return {
+            s1: { x: scale1 * Math.cos(theta), y: scale1 * Math.sin(theta) },
+            s2: { x: -scale2 * Math.cos(theta), y: -scale2 * Math.sin(theta) },
+            theta: theta
+        };
+    }
+
+    function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
+        let length = Math.hypot(toX - fromX, toY - fromY);
+        if (length < 2) return; 
+        
+        let headlen = Math.min(18, length * 0.6); 
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI/6), toY - headlen * Math.sin(angle - Math.PI/6));
+        ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI/6), toY - headlen * Math.sin(angle + Math.PI/6));
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+
+    function drawGlowingStar(ctx, x, y, radius, color, label) {
+        const grad = ctx.createRadialGradient(x, y, radius*0.5, x, y, radius*3);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.3, color);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius*3, 0, Math.PI*2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI*2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x, y - radius - 18);
+    }
+
+    function drawSimulation() {
+        const width = simCanvas.width / 2;
+        const height = simCanvas.height / 2;
+        
+        simCtx.fillStyle = '#020617';
+        simCtx.fillRect(0, 0, width, height);
+
+        bgStars.forEach(star => {
+            simCtx.beginPath();
+            simCtx.arc(star.x, star.y, star.r, 0, Math.PI*2);
+            simCtx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+            simCtx.fill();
+        });
+
+        const maxR = Math.min(width, height) * 0.30; 
+        const r1 = maxR;
+        const r2 = r1 * (V2_MAX / V1_MAX); 
+        
+        const cx = width / 2 + 60; 
+        const cy = height / 2;
+
+        const earthX = 80;
+        const earthRadius = 14;
+
+        const atmosGrad = simCtx.createRadialGradient(earthX, cy, earthRadius, earthX, cy, earthRadius * 2.2);
+        atmosGrad.addColorStop(0, 'rgba(56, 189, 248, 0.4)');
+        atmosGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        simCtx.beginPath(); simCtx.arc(earthX, cy, earthRadius * 2.2, 0, Math.PI*2);
+        simCtx.fillStyle = atmosGrad; simCtx.fill();
+
+        const lightX = earthX + 6; 
+        const planetGrad = simCtx.createRadialGradient(lightX, cy, 1, earthX, cy, earthRadius);
+        planetGrad.addColorStop(0, '#93c5fd');   
+        planetGrad.addColorStop(0.4, '#3b82f6'); 
+        planetGrad.addColorStop(0.8, '#1d4ed8'); 
+        planetGrad.addColorStop(1, '#020617');   
+
+        simCtx.beginPath(); simCtx.arc(earthX, cy, earthRadius, 0, Math.PI*2);
+        simCtx.fillStyle = planetGrad; simCtx.fill();
+
+        simCtx.fillStyle = '#e2e8f0';
+        simCtx.font = '14px sans-serif';
+        simCtx.textAlign = 'center';
+        simCtx.fillText(t('observer'), earthX, cy + 38);
+
+        simCtx.beginPath();
+        simCtx.setLineDash([6, 6]);
+        simCtx.moveTo(earthX + 25, cy);
+        simCtx.lineTo(cx + r1 + 80, cy);
+        simCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+        simCtx.lineWidth = 1.5;
+        simCtx.stroke();
+        simCtx.setLineDash([]);
+        
+        simCtx.fillStyle = 'rgba(255,255,255,0.6)';
+        simCtx.fillText(t('los'), earthX + 110, cy - 12);
+        
+        const posX = cx + r1 + 50;
+        simCtx.fillText(t('positive'), posX, cy - 20);
+        drawArrow(simCtx, posX - 25, cy - 10, posX + 25, cy - 10, 'rgba(255,255,255,0.6)', 2);
+
+        simCtx.beginPath(); simCtx.arc(cx, cy, r1, 0, Math.PI*2);
+        simCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; simCtx.lineWidth = 2; simCtx.stroke();
+
+        simCtx.beginPath(); simCtx.arc(cx, cy, r2, 0, Math.PI*2);
+        simCtx.strokeStyle = 'rgba(244, 63, 94, 0.25)'; simCtx.lineWidth = 2; simCtx.stroke();
+
+        simCtx.beginPath(); simCtx.arc(cx, cy, 4, 0, Math.PI*2);
+        simCtx.fillStyle = '#fff'; simCtx.fill();
+        simCtx.fillText('O', cx + 15, cy + 15);
+
+        const pos = getPositions(time, r1, r2);
+
+        simCtx.beginPath();
+        simCtx.moveTo(cx + pos.s1.x, cy + pos.s1.y);
+        simCtx.lineTo(cx + pos.s2.x, cy + pos.s2.y);
+        simCtx.strokeStyle = 'rgba(255,255,255,0.15)';
+        simCtx.lineWidth = 2;
+        simCtx.stroke();
+
+        drawGlowingStar(simCtx, cx + pos.s1.x, cy + pos.s1.y, 8, '#38bdf8', t('star1'));
+        drawGlowingStar(simCtx, cx + pos.s2.x, cy + pos.s2.y, 12, '#f43f5e', t('star2'));
+
+        const drawVelocityVectors = (x, y, vx, vy, color, orbitCx, orbitCy) => {
+            const scale = 3.0; 
+            const endX = x + vx * scale;
+            const endY = y + vy * scale;
+
+            simCtx.beginPath();
+            simCtx.moveTo(endX, endY);
+            simCtx.lineTo(endX, y);
+            simCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+            simCtx.setLineDash([5, 5]);
+            simCtx.lineWidth = 2;
+            simCtx.stroke();
+            simCtx.setLineDash([]);
+
+            if (Math.abs(vx * scale) > 5) {
+                drawArrow(simCtx, x, y, endX, y, '#fbbf24', 6); 
+                
+                let midX = x + (vx * scale) / 2;
+                let textY = (y < orbitCy) ? y - 18 : y + 30;
+                
+                simCtx.fillStyle = '#fbbf24';
+                simCtx.textAlign = 'center';
+                simCtx.font = 'italic bold 24px "Times New Roman", serif';
+                simCtx.fillText('v', midX - 8, textY);
+                
+                simCtx.textAlign = 'left';
+                simCtx.font = 'italic bold 16px "Times New Roman", serif';
+                simCtx.fillText('r', midX + 2, textY + 8);
+            }
+
+            drawArrow(simCtx, x, y, endX, endY, color, 4); 
+            
+            let tipDist = Math.hypot(endX - orbitCx, endY - orbitCy);
+            let vLabelX = endX + 28 * (endX - orbitCx) / tipDist;
+            let vLabelY = endY + 28 * (endY - orbitCy) / tipDist + 8; 
+
+            simCtx.font = 'italic bold 26px "Times New Roman", serif'; 
+            simCtx.fillStyle = color;
+            simCtx.textAlign = 'center';
+            simCtx.fillText('v', vLabelX, vLabelY);
+        };
+
+        const omega = (2 * Math.PI) / PERIOD;
+        const v1_vec = { x: -r1 * omega * Math.sin(pos.theta), y: r1 * omega * Math.cos(pos.theta) };
+        const v2_vec = { x: r2 * omega * Math.sin(pos.theta), y: -r2 * omega * Math.cos(pos.theta) };
+        
+        drawVelocityVectors(cx + pos.s1.x, cy + pos.s1.y, v1_vec.x, v1_vec.y, '#38bdf8', cx, cy);
+        drawVelocityVectors(cx + pos.s2.x, cy + pos.s2.y, v2_vec.x, v2_vec.y, '#f43f5e', cx, cy);
+    }
+
+    function drawGraph() {
+        const width = graphCanvas.width / 2;
+        const height = graphCanvas.height / 2;
+        graphCtx.clearRect(0, 0, width, height);
+
+        const pad = { top: 40, bottom: 40, left: 60, right: 30 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const getX = (t) => pad.left + (t / 50) * plotW;
+        const getY = (v) => pad.top + plotH / 2 - (v / 200) * (plotH / 2);
+
+        graphCtx.lineWidth = 1;
+        graphCtx.font = '12px sans-serif';
+        graphCtx.textAlign = 'right';
+        graphCtx.textBaseline = 'middle';
+        
+        for (let v = -200; v <= 200; v += 50) {
+            const y = getY(v);
+            graphCtx.beginPath();
+            graphCtx.moveTo(pad.left, y);
+            graphCtx.lineTo(width - pad.right, y);
+            graphCtx.strokeStyle = v === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.1)';
+            graphCtx.stroke();
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.fillText(v, pad.left - 10, y);
+        }
+
+        graphCtx.textAlign = 'center';
+        graphCtx.textBaseline = 'top';
+        for (let t_grid = 0; t_grid <= 50; t_grid += 5) {
+            const x = getX(t_grid);
+            graphCtx.beginPath();
+            graphCtx.moveTo(x, pad.top);
+            graphCtx.lineTo(x, height - pad.bottom);
+            graphCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+            graphCtx.stroke();
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.fillText(t_grid, x, height - pad.bottom + 10);
+        }
+
+        graphCtx.fillStyle = '#fff';
+        graphCtx.font = '14px sans-serif';
+        graphCtx.save();
+        graphCtx.translate(20, height / 2);
+        graphCtx.rotate(-Math.PI / 2);
+        graphCtx.textAlign = 'center';
+        graphCtx.fillText(t('graphY'), 0, 0);
+        graphCtx.restore();
+        graphCtx.fillText(t('graphX'), width - pad.right - 30, height - pad.bottom + 25);
+
+        const drawCurve = (isStar1, color, alpha) => {
+            graphCtx.beginPath();
+            for (let t_plot = 0; t_plot <= 50; t_plot += 0.5) {
+                const v = getVelocities(t_plot);
+                const x = getX(t_plot);
+                const y = getY(isStar1 ? v.v1 : v.v2);
+                if (t_plot === 0) graphCtx.moveTo(x, y);
+                else graphCtx.lineTo(x, y);
+            }
+            graphCtx.strokeStyle = color.replace(')', `, ${alpha})`).replace('rgb', 'rgba');
+            graphCtx.lineWidth = 2;
+            graphCtx.stroke();
+        };
+
+        drawCurve(true, 'rgb(56, 189, 248)', 0.3);
+        drawCurve(false, 'rgb(244, 63, 94)', 0.3);
+
+        const drawProgressCurve = (isStar1, color) => {
+            graphCtx.beginPath();
+            for (let t_plot = 0; t_plot <= time; t_plot += 0.5) {
+                const v = getVelocities(t_plot);
+                const x = getX(t_plot);
+                const y = getY(isStar1 ? v.v1 : v.v2);
+                if (t_plot === 0) graphCtx.moveTo(x, y);
+                else graphCtx.lineTo(x, y);
+            }
+            graphCtx.strokeStyle = color;
+            graphCtx.lineWidth = 3;
+            graphCtx.shadowBlur = 10;
+            graphCtx.shadowColor = color;
+            graphCtx.stroke();
+            graphCtx.shadowBlur = 0;
+        };
+
+        drawProgressCurve(true, '#38bdf8');
+        drawProgressCurve(false, '#f43f5e');
+
+        const curX = getX(time);
+        const curV = getVelocities(time);
+        
+        graphCtx.beginPath();
+        graphCtx.moveTo(curX, pad.top);
+        graphCtx.lineTo(curX, height - pad.bottom);
+        graphCtx.strokeStyle = '#fbbf24';
+        graphCtx.lineWidth = 2;
+        graphCtx.setLineDash([5, 5]);
+        graphCtx.stroke();
+        graphCtx.setLineDash([]);
+
+        const drawPoint = (x, y, color) => {
+            graphCtx.beginPath();
+            graphCtx.arc(x, y, 6, 0, Math.PI*2);
+            graphCtx.fillStyle = color;
+            graphCtx.fill();
+            graphCtx.strokeStyle = '#fff';
+            graphCtx.lineWidth = 2;
+            graphCtx.stroke();
+            
+            graphCtx.beginPath();
+            graphCtx.arc(x, y, 12, 0, Math.PI*2);
+            graphCtx.fillStyle = color.replace('rgb', 'rgba').replace(')', ', 0.3)');
+            graphCtx.fill();
+        };
+
+        drawPoint(curX, getY(curV.v1), '#38bdf8');
+        drawPoint(curX, getY(curV.v2), '#f43f5e');
+    }
+
+    function drawSpectrum() {
+        const width = spectrumCanvas.width / 2;
+        const height = spectrumCanvas.height / 2;
+        spectrumCtx.clearRect(0, 0, width, height);
+
+        const pad = { top: 40, bottom: 60, left: 85, right: 30 };
+        const gap = 50; 
+        const plotW = width - pad.left - pad.right;
+        const availableH = height - pad.top - pad.bottom;
+        const barH = (availableH - gap) / 2; 
+
+        const v = getVelocities(time);
+        const lambda1 = H_ALPHA_REST * (1 + v.v1 / C_KM_S);
+        const lambda2 = H_ALPHA_REST * (1 + v.v2 / C_KM_S);
+
+        const minL = 655.7;
+        const maxL = 656.9;
+        const getX = (l) => pad.left + ((l - minL) / (maxL - minL)) * plotW;
+
+        const rainbowGrad = spectrumCtx.createLinearGradient(pad.left, 0, width - pad.right, 0);
+        rainbowGrad.addColorStop(0, '#8b5cf6');    
+        rainbowGrad.addColorStop(0.16, '#3b82f6'); 
+        rainbowGrad.addColorStop(0.33, '#06b6d4'); 
+        rainbowGrad.addColorStop(0.5, '#10b981');  
+        rainbowGrad.addColorStop(0.66, '#eab308'); 
+        rainbowGrad.addColorStop(0.83, '#f97316'); 
+        rainbowGrad.addColorStop(1, '#ef4444');    
+
+        const drawBar = (y, lambda, color, starLabel, maxV) => {
+            const deltaLambdaMax = H_ALPHA_REST * (maxV / C_KM_S);
+            const xBlue = getX(H_ALPHA_REST - deltaLambdaMax);
+            const xRed = getX(H_ALPHA_REST + deltaLambdaMax);
+
+            // 1. 畫彩虹漸層背景
+            spectrumCtx.fillStyle = rainbowGrad;
+            spectrumCtx.fillRect(pad.left, y, plotW, barH);
+            
+            // 2. 畫吸收線掃掠範圍帶 (Band)
+            if (showBand) {
+                spectrumCtx.fillStyle = 'rgba(0, 0, 0, 0.7)'; 
+                spectrumCtx.fillRect(xBlue, y, xRed - xBlue, barH);
+            }
+
+            // 畫外框
+            spectrumCtx.strokeStyle = 'rgba(255,255,255,0.3)';
+            spectrumCtx.lineWidth = 1;
+            spectrumCtx.strokeRect(pad.left, y, plotW, barH);
+
+            // 3. 畫靜止波長參考線與 λ₀ 標籤
+            const x0 = getX(H_ALPHA_REST);
+            spectrumCtx.beginPath();
+            spectrumCtx.setLineDash([4, 4]);
+            spectrumCtx.moveTo(x0, y - 5);
+            spectrumCtx.lineTo(x0, y + barH + 4); 
+            
+            spectrumCtx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+            spectrumCtx.shadowBlur = 4;
+            
+            spectrumCtx.strokeStyle = '#ffffff';
+            spectrumCtx.lineWidth = 2;
+            spectrumCtx.stroke();
+            
+            spectrumCtx.shadowBlur = 0;
+            spectrumCtx.setLineDash([]);
+
+            spectrumCtx.font = 'bold 16px sans-serif';
+            spectrumCtx.fillStyle = '#ffffff';
+            spectrumCtx.textAlign = 'center';
+            spectrumCtx.textBaseline = 'top';
+            spectrumCtx.fillText('λ₀', x0, y + barH + 8); 
+
+            // 4. 畫最大位移邊界與下方標籤
+            spectrumCtx.beginPath();
+            spectrumCtx.setLineDash([4, 4]);
+            spectrumCtx.moveTo(xBlue, y);
+            spectrumCtx.lineTo(xBlue, y + barH + 4); 
+            spectrumCtx.moveTo(xRed, y);
+            spectrumCtx.lineTo(xRed, y + barH + 4);
+            
+            spectrumCtx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+            spectrumCtx.shadowBlur = 4;
+            
+            spectrumCtx.strokeStyle = '#ffffff';
+            spectrumCtx.lineWidth = 2;
+            spectrumCtx.stroke();
+            
+            spectrumCtx.shadowBlur = 0;
+            spectrumCtx.setLineDash([]);
+
+            spectrumCtx.font = '14px sans-serif';
+            spectrumCtx.fillStyle = '#cbd5e1'; 
+            spectrumCtx.textAlign = 'center';
+            spectrumCtx.textBaseline = 'top';
+            spectrumCtx.fillText('λ₀ - Δλmax', xBlue, y + barH + 8);
+            spectrumCtx.fillText('λ₀ + Δλmax', xRed, y + barH + 8);
+
+            // 5. 畫黑色吸收線
+            const x = getX(lambda);
+            spectrumCtx.fillStyle = 'rgba(10, 10, 10, 0.9)';
+            spectrumCtx.fillRect(x - 2, y, 4, barH);
+
+            // 6. 畫上方彩色指標三角形
+            spectrumCtx.fillStyle = color;
+            spectrumCtx.beginPath();
+            spectrumCtx.moveTo(x, y);
+            spectrumCtx.lineTo(x - 6, y - 8);
+            spectrumCtx.lineTo(x + 6, y - 8);
+            spectrumCtx.fill();
+
+            // 7. 畫左側垂直文字標籤
+            spectrumCtx.save();
+            spectrumCtx.translate(pad.left - 20, y + barH / 2);
+            spectrumCtx.rotate(-Math.PI / 2);
+            spectrumCtx.textAlign = 'center';
+            spectrumCtx.textBaseline = 'middle';
+            spectrumCtx.font = 'bold 15px sans-serif';
+            spectrumCtx.fillStyle = color; 
+            spectrumCtx.fillText(starLabel, 0, 0);
+            spectrumCtx.restore();
+
+            // 8. 右上角僅顯示紅/藍移狀態
+            spectrumCtx.font = 'bold 13px sans-serif';
+            spectrumCtx.textAlign = 'right';
+            spectrumCtx.textBaseline = 'bottom';
+            const shiftType = lambda > H_ALPHA_REST ? t('redshiftBracket') : (lambda < H_ALPHA_REST ? t('blueshiftBracket') : '');
+            spectrumCtx.fillStyle = color;
+            if (shiftType) {
+                spectrumCtx.fillText(shiftType, width - pad.right, y - 8);
+            }
+        };
+
+        drawBar(pad.top, lambda1, '#38bdf8', t('star1'), V1_MAX);
+        drawBar(pad.top + barH + gap, lambda2, '#f43f5e', t('star2'), V2_MAX);
+
+        // 繪製底部提示文字
+        const bottomTextY = pad.top + barH * 2 + gap + 30; 
+        
+        spectrumCtx.fillStyle = '#cbd5e1';
+        spectrumCtx.font = '14px sans-serif';
+        spectrumCtx.textAlign = 'center';
+        spectrumCtx.textBaseline = 'top';
+        spectrumCtx.fillText(t('restWavelength'), getX(H_ALPHA_REST), bottomTextY);
+
+        spectrumCtx.textAlign = 'left';
+        spectrumCtx.fillStyle = '#60a5fa';
+        spectrumCtx.fillText('← ' + t('blueshift'), pad.left, bottomTextY);
+        
+        spectrumCtx.textAlign = 'right';
+        spectrumCtx.fillStyle = '#f87171';
+        spectrumCtx.fillText(t('redshift') + ' →', width - pad.right, bottomTextY);
+    }
+
+    function draw() {
+        drawSimulation();
+        drawGraph();
+        drawSpectrum(); 
+        
+        const v = getVelocities(time);
+        timeDisplay.innerText = time.toFixed(1) + t('hrUnit');
+        v1Display.innerText = (v.v1 > 0 ? '+' : '') + v.v1.toFixed(1) + ' km/s';
+        v2Display.innerText = (v.v2 > 0 ? '+' : '') + v.v2.toFixed(1) + ' km/s';
+        timeSlider.value = time;
+    }
+
+    function animate() {
+        if (isPlaying) {
+            time += 0.05 * playbackSpeed; 
+            if (time > 50) time = 0; 
+            draw();
+        }
+        animationId = requestAnimationFrame(animate);
+    }
+
+    // ==========================================
+    // 事件監聽器
+    // ==========================================
+    btnPlay.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        btnPlay.innerText = isPlaying ? t('pause') : t('play');
+        btnPlay.style.background = isPlaying ? 'var(--accent)' : '#f59e0b';
+    });
+
+    btnBand.addEventListener('click', () => {
+        showBand = !showBand;
+        btnBand.innerText = showBand ? t('hideBand') : t('showBand');
+        btnBand.style.background = showBand ? 'var(--accent)' : '#334155';
+        draw(); 
+    });
+
+    btnLang.addEventListener('click', () => {
+        currentLang = currentLang === 'en' ? 'zh' : 'en';
+        updateDOM();
+        draw(); 
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+        playbackSpeed = parseFloat(e.target.value);
+        speedDisplay.innerText = playbackSpeed.toFixed(2) + 'x';
+    });
+
+    timeSlider.addEventListener('input', (e) => {
+        time = parseFloat(e.target.value);
+        draw();
+    });
+
+    timeSlider.addEventListener('mousedown', () => { 
+        isPlaying = false; 
+        btnPlay.innerText = t('play'); 
+        btnPlay.style.background = '#f59e0b'; 
+    });
+
+    // 初始化
+    setTimeout(() => {
+        updateDOM(); // 確保初始文字正確
+        resizeCanvas();
+        animate();
+    }, 100);
+
+</script>
+</body>
+</html>
